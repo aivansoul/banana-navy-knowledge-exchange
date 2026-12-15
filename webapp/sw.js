@@ -1,9 +1,14 @@
-const CACHE_NAME = "banana-navy-knowledge-exchange-v4";
+const CACHE_NAME = "banana-navy-knowledge-exchange-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./icons.svg",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
+  "./assets/icon-512-maskable.png",
+  "./assets/apple-touch-icon.png",
+  "./assets/favicon-32.png",
   "./config.js",
   "./app.js",
   "./manifest.webmanifest"

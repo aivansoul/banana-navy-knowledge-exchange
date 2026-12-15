@@ -1,4 +1,4 @@
-const CACHE_NAME = "banana-navy-knowledge-exchange-v5";
+const CACHE_NAME = "banana-navy-knowledge-exchange-v7";
 const APP_SHELL = [
   "./",
   "./index.html",

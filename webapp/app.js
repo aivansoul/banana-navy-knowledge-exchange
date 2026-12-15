@@ -11,12 +11,28 @@
     { id: "done", label: "Terminées" }
   ];
   const statusLabels = Object.fromEntries(columns.map((column) => [column.id, column.label]));
+  const statusIconIds = {
+    inbox: "inbox",
+    proposed: "pending",
+    approved: "validated",
+    active: "progress",
+    done: "archive"
+  };
+  const typeLabels = {
+    task: "Tâche",
+    project: "Projet",
+    idea: "Idée",
+    event: "Événement",
+    decision: "Décision"
+  };
+  const priorityLabels = { low: "Basse", normal: "Normale", high: "Haute" };
   const state = {
     items: loadLocalItems(),
     selectedId: null,
     voice: null,
     voiceBase: "",
     voiceError: false,
+    remoteSupportsTaskFields: null,
     toastTimer: null,
     remoteErrorShown: false
   };
@@ -48,10 +64,68 @@
 
   function nowIso() { return new Date().toISOString(); }
 
+  const metadataPattern = /<!--\s*banana-navy-meta:([A-Za-z0-9+/=]+)\s*-->/;
+
+  function encodeBase64(value) {
+    const bytes = new TextEncoder().encode(String(value));
+    let binary = "";
+    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+    return btoa(binary);
+  }
+
+  function decodeBase64(value) {
+    const binary = atob(value);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function advancedMetadata(item) {
+    return {
+      item_type: item.item_type,
+      assignee: item.assignee,
+      priority: item.priority,
+      due_at: item.due_at,
+      scheduled_at: item.scheduled_at,
+      duration_minutes: item.duration_minutes,
+      calendar_requested: item.calendar_requested,
+      calendar_name: item.calendar_name,
+      calendar_event_id: item.calendar_event_id,
+      calendar_status: item.calendar_status,
+      calendar_error: item.calendar_error,
+      delegated_at: item.delegated_at,
+      completed_at: item.completed_at,
+      destination: item.destination
+    };
+  }
+
+  function encodedInstructions(item) {
+    const base = String(item.instructions || "").replace(metadataPattern, "").trim();
+    const marker = `<!-- banana-navy-meta:${encodeBase64(JSON.stringify(advancedMetadata(item)))} -->`;
+    return base ? `${base}\n${marker}` : marker;
+  }
+
+  function storedMetadata(value) {
+    const match = String(value || "").match(metadataPattern);
+    if (!match) return {};
+    try { return JSON.parse(decodeBase64(match[1])); } catch (error) { return {}; }
+  }
+
+  function visibleInstructions(value) {
+    return String(value || "").replace(metadataPattern, "").trim();
+  }
+
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>'"]/g, (character) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
     }[character]));
+  }
+
+  function icon(iconId, className = "mini-status-icon") {
+    return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#${iconId}"></use></svg>`;
+  }
+
+  function statusIcon(status, className = "mini-status-icon") {
+    return icon(statusIconIds[status] || statusIconIds.inbox, className);
   }
 
   function formatDate(value) {
@@ -59,6 +133,25 @@
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "À l’instant";
     return new Intl.DateTimeFormat("fr-BE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(date);
+  }
+
+  function toDateTimeInput(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (number) => String(number).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function fromDateTimeInput(value) {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+
+  function cleanDuration(value) {
+    const number = Number.parseInt(value, 10);
+    return Number.isFinite(number) && number >= 5 ? Math.min(number, 1440) : null;
   }
 
   function titleFor(item) {
@@ -77,6 +170,7 @@
   }
 
   function normalizeItem(item) {
+    const stored = storedMetadata(item.instructions || item.user_instructions);
     const source = item.raw_text || item.source || item.text || item.title || "Capture sans texte";
     return {
       id: String(item.id || item.remote_id || makeId()),
@@ -85,7 +179,21 @@
       title: String(item.title || ""),
       summary: String(item.summary || source),
       project: String(item.project || "Banana Navy"),
-      instructions: String(item.instructions || item.user_instructions || ""),
+      instructions: visibleInstructions(item.instructions || item.user_instructions || ""),
+      item_type: String(item.item_type || item.kind || stored.item_type || "task"),
+      assignee: String(item.assignee || stored.assignee || "Moi"),
+      priority: String(item.priority || stored.priority || "normal"),
+      due_at: item.due_at || stored.due_at || null,
+      scheduled_at: item.scheduled_at || stored.scheduled_at || null,
+      duration_minutes: cleanDuration(item.duration_minutes || stored.duration_minutes),
+      calendar_requested: Boolean(item.calendar_requested ?? stored.calendar_requested),
+      calendar_name: String(item.calendar_name || stored.calendar_name || "Banana Navy"),
+      calendar_event_id: String(item.calendar_event_id || stored.calendar_event_id || ""),
+      calendar_status: String(item.calendar_status || stored.calendar_status || "not_requested"),
+      calendar_error: String(item.calendar_error || stored.calendar_error || ""),
+      delegated_at: item.delegated_at || stored.delegated_at || null,
+      completed_at: item.completed_at || stored.completed_at || null,
+      destination: String(item.destination || stored.destination || ""),
       status: toColumn(item.status || item.column),
       sync_state: String(item.sync_state || (hasRemote() ? "remote" : "local")),
       created_at: item.created_at || nowIso(),
@@ -99,23 +207,27 @@
     const label = $("#connectionLabel");
     const queuePill = $("#queuePill");
     const queueHint = $("#queueHint");
+    const queueHintIcon = $(".status-ring");
     const online = navigator.onLine;
-    dot.classList.toggle("offline", !online);
-    dot.classList.toggle("remote", online && hasRemote());
+    const connectionLabel = !online ? "Hors connexion" : (hasRemote() ? "File distante active" : "Mode local");
+    const queueLabel = !online ? "File locale" : (hasRemote() ? "Synchronisée" : "File locale");
+    const queueIcon = !online ? "waiting" : (hasRemote() ? "validated" : "inbox");
+    dot.innerHTML = icon(queueIcon, "connection-icon");
+    dot.setAttribute("aria-label", connectionLabel);
+    dot.title = connectionLabel;
+    label.classList.add("sr-only");
+    label.textContent = connectionLabel;
+    queuePill.innerHTML = `${icon(queueIcon, "queue-icon")}<span class="sr-only">${queueLabel}</span>`;
+    queuePill.className = "queue-pill";
+    queuePill.setAttribute("aria-label", queueLabel);
+    queuePill.title = queueLabel;
+    queueHintIcon.innerHTML = icon(queueIcon, "queue-hint-icon");
+    queueHintIcon.setAttribute("aria-label", queueLabel);
     if (!online) {
-      label.textContent = "Hors connexion";
-      queuePill.textContent = "File locale";
-      queuePill.className = "queue-pill offline";
       queueHint.textContent = "La capture sera gardée ici puis envoyée au retour du réseau.";
     } else if (hasRemote()) {
-      label.textContent = "File distante active";
-      queuePill.textContent = "Synchronisée";
-      queuePill.className = "queue-pill remote";
       queueHint.textContent = "Le Mac récupérera cette idée dès qu’il sera allumé et connecté.";
     } else {
-      label.textContent = "Mode local";
-      queuePill.textContent = "File locale";
-      queuePill.className = "queue-pill";
       queueHint.textContent = "La capture sera conservée sur cet appareil.";
     }
   }
@@ -144,6 +256,8 @@
     if (query.has("workspace_id")) url.searchParams.set("workspace_id", `eq.${query.get("workspace_id")}`);
     if (query.has("status")) url.searchParams.set("status", `eq.${query.get("status")}`);
     if (query.has("order")) url.searchParams.set("order", query.get("order"));
+    if (query.has("select")) url.searchParams.set("select", query.get("select"));
+    if (query.has("limit")) url.searchParams.set("limit", query.get("limit"));
     if (method === "POST") url.searchParams.set("on_conflict", "workspace_id,client_id");
     return url.toString();
   }
@@ -177,9 +291,25 @@
     return [];
   }
 
+  async function ensureRemoteCapabilities() {
+    if (!hasRemote()) return;
+    if (!isSupabaseRest()) {
+      state.remoteSupportsTaskFields = true;
+      return;
+    }
+    if (state.remoteSupportsTaskFields !== null) return;
+    try {
+      await remoteRequest("/ideas?select=item_type&limit=1");
+      state.remoteSupportsTaskFields = true;
+    } catch (error) {
+      state.remoteSupportsTaskFields = false;
+    }
+  }
+
   async function pullRemote({ quiet = false } = {}) {
     if (!hasRemote() || !navigator.onLine) return;
     try {
+      await ensureRemoteCapabilities();
       await flushPendingRemote();
       const payload = await remoteRequest(`/ideas?workspace_id=${encodeURIComponent(remoteWorkspace())}&order=updated_at.desc`);
       const remoteItems = responseItems(payload).map((item) => normalizeItem({
@@ -202,35 +332,68 @@
   }
 
   async function createRemote(item) {
-    const payload = await remoteRequest("/ideas", {
-      method: "POST",
-      body: JSON.stringify({
-        workspace_id: remoteWorkspace(),
-        raw_text: item.raw_text,
-        source: "mobile-web",
-        project: item.project,
-        instructions: item.instructions,
-        status: "queued",
-        client_id: item.id,
-        created_at: item.created_at
-      })
+    await ensureRemoteCapabilities();
+    const payload = {
+      workspace_id: remoteWorkspace(),
+      raw_text: item.raw_text,
+      source: "mobile-web",
+      project: item.project,
+      instructions: state.remoteSupportsTaskFields === false ? encodedInstructions(item) : item.instructions,
+      status: "queued",
+      client_id: item.id,
+      created_at: item.created_at
+    };
+    if (state.remoteSupportsTaskFields !== false) Object.assign(payload, {
+      item_type: item.item_type,
+      assignee: item.assignee,
+      priority: item.priority,
+      due_at: item.due_at,
+      scheduled_at: item.scheduled_at,
+      duration_minutes: item.duration_minutes,
+      calendar_requested: item.calendar_requested,
+      calendar_name: item.calendar_name,
+      calendar_status: item.calendar_requested && item.scheduled_at ? "pending" : item.calendar_status,
+      destination: item.destination
     });
-    const remote = responseItems(payload)[0] || payload;
+    const response = await remoteRequest("/ideas", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    const remote = responseItems(response)[0] || response;
     return normalizeItem({ ...remote, remote_id: remote.id || remote.remote_id, sync_state: "remote" });
   }
 
   async function updateRemote(item) {
     if (!hasRemote() || !navigator.onLine) return;
+    await ensureRemoteCapabilities();
     const remoteId = item.remote_id || item.id;
+    const payload = {
+      workspace_id: remoteWorkspace(),
+      status: item.status,
+      instructions: state.remoteSupportsTaskFields === false ? encodedInstructions(item) : item.instructions,
+      title: item.title,
+      project: item.project,
+      updated_at: item.updated_at
+    };
+    if (state.remoteSupportsTaskFields !== false) Object.assign(payload, {
+      item_type: item.item_type,
+      assignee: item.assignee,
+      priority: item.priority,
+      due_at: item.due_at,
+      scheduled_at: item.scheduled_at,
+      duration_minutes: item.duration_minutes,
+      calendar_requested: item.calendar_requested,
+      calendar_name: item.calendar_name,
+      calendar_status: item.calendar_status,
+      calendar_event_id: item.calendar_event_id,
+      calendar_error: item.calendar_error,
+      destination: item.destination,
+      delegated_at: item.delegated_at,
+      completed_at: item.completed_at
+    });
     await remoteRequest(`/ideas/${encodeURIComponent(remoteId)}`, {
       method: "PATCH",
-      body: JSON.stringify({
-        workspace_id: remoteWorkspace(),
-        status: item.status,
-        instructions: item.instructions,
-        title: item.title,
-        updated_at: item.updated_at
-      })
+      body: JSON.stringify(payload)
     });
   }
 
@@ -272,6 +435,14 @@
       raw_text: rawText,
       project: $("#projectInput").value.trim() || "Banana Navy",
       instructions: $("#instructionInput").value.trim(),
+      item_type: $("#itemTypeInput").value,
+      assignee: $("#assigneeInput").value.trim() || "Moi",
+      priority: $("#priorityInput").value,
+      scheduled_at: fromDateTimeInput($("#scheduledInput").value),
+      duration_minutes: cleanDuration($("#durationInput").value),
+      calendar_requested: $("#calendarRequestedInput").checked,
+      calendar_name: "Banana Navy",
+      calendar_status: $("#calendarRequestedInput").checked && $("#scheduledInput").value ? "pending" : "not_requested",
       status: "inbox",
       sync_state: hasRemote() && navigator.onLine ? "sending" : (hasRemote() ? "queued_offline" : "local"),
       created_at: nowIso(),
@@ -281,6 +452,8 @@
     saveLocalItems();
     renderAll();
     event.target.reset();
+    $("#assigneeInput").value = "Moi";
+    $("#projectInput").value = "";
     $("#characterCount").textContent = "0 / 4000";
     showToast(hasRemote() ? "Idée enregistrée dans la file." : "Idée gardée dans la file locale.");
 
@@ -302,9 +475,20 @@
   async function updateItem(id, changes, message = "Carte mise à jour.") {
     const current = state.items.find((item) => item.id === id);
     if (!current) return;
+    const nextStatus = changes.status || current.status;
+    const nextAssignee = String(changes.assignee ?? current.assignee ?? "Moi").trim() || "Moi";
+    const nextScheduled = Object.prototype.hasOwnProperty.call(changes, "scheduled_at") ? changes.scheduled_at : current.scheduled_at;
+    const nextCalendarRequested = Object.prototype.hasOwnProperty.call(changes, "calendar_requested") ? Boolean(changes.calendar_requested) : current.calendar_requested;
+    const wantsCalendar = nextCalendarRequested && Boolean(nextScheduled);
+    const nextCalendarStatus = changes.calendar_status
+      || (wantsCalendar && !current.calendar_event_id ? "pending" : (!wantsCalendar ? "not_requested" : current.calendar_status));
     const updated = {
       ...current,
       ...changes,
+      assignee: nextAssignee,
+      delegated_at: nextAssignee.toLowerCase() !== "moi" ? (current.delegated_at || nowIso()) : current.delegated_at,
+      completed_at: nextStatus === "done" ? (current.completed_at || nowIso()) : current.completed_at,
+      calendar_status: nextCalendarStatus,
       sync_state: hasRemote() && navigator.onLine ? current.sync_state : (hasRemote() ? "queued_offline" : current.sync_state),
       updated_at: nowIso()
     };
@@ -332,14 +516,15 @@
     }
     list.innerHTML = items.map((item) => {
       const offline = item.sync_state === "queued_offline";
+      const itemStatus = statusLabels[item.status] || item.status;
       return `<article class="idea-row">
-        <span class="idea-row-check" aria-hidden="true"></span>
+        ${statusIcon(item.status, "idea-row-icon")}
         <div class="idea-row-main">
           <p class="idea-row-title">${escapeHtml(titleFor(item))}</p>
-          <div class="idea-row-meta"><span>${escapeHtml(item.project)}</span><span>${escapeHtml(formatDate(item.created_at))}</span><span>${escapeHtml(statusLabels[item.status] || item.status)}</span></div>
+          <div class="idea-row-meta"><span>${escapeHtml(item.project)}</span><span>${escapeHtml(item.assignee)}</span>${item.scheduled_at ? `<span>${escapeHtml(formatDate(item.scheduled_at))}</span>` : `<span>${escapeHtml(formatDate(item.created_at))}</span>`}</div>
         </div>
         <div class="idea-row-right">
-          <span class="idea-row-status${offline ? " offline" : ""}">${offline ? "En attente" : escapeHtml(statusLabels[item.status] || "Inbox")}</span>
+          <span class="idea-row-status${offline ? " offline" : ""}" title="${escapeHtml(offline ? "En attente de connexion" : itemStatus)}" aria-label="${escapeHtml(offline ? "En attente de connexion" : itemStatus)}">${offline ? icon("waiting", "status-icon") : statusIcon(item.status, "status-icon")}<span class="sr-only">${escapeHtml(offline ? "En attente de connexion" : itemStatus)}</span></span>
           <button class="idea-row-button" type="button" data-open-id="${escapeHtml(item.id)}">Ouvrir</button>
         </div>
       </article>`;
@@ -353,7 +538,7 @@
     board.innerHTML = columns.map((column) => {
       const items = state.items.filter((item) => item.status === column.id);
       return `<section class="board-column" data-column="${column.id}">
-        <div class="column-heading"><span class="column-title">${column.label}</span><span class="column-count">${items.length}</span></div>
+        <div class="column-heading"><div class="column-title-group">${statusIcon(column.id, "column-icon")}<span class="column-title">${column.label}</span></div><span class="column-count">${items.length}</span></div>
         <div class="column-list">${items.map(renderCard).join("") || '<div class="empty-column">Aucune carte</div>'}</div>
       </section>`;
     }).join("");
@@ -390,7 +575,7 @@
     return `<article class="kanban-card" draggable="true" data-id="${escapeHtml(item.id)}">
       <p class="kanban-card-title">${escapeHtml(titleFor(item))}</p>
       <p class="kanban-card-summary">${escapeHtml(item.summary || item.raw_text)}</p>
-      <div class="kanban-card-footer"><span>${escapeHtml(formatDate(item.updated_at))}</span>${next.id !== item.status ? `<button class="card-move" type="button" data-move-id="${escapeHtml(item.id)}">Avancer</button>` : ""}</div>
+      <div class="kanban-card-footer"><span>${escapeHtml(item.assignee)}${item.scheduled_at ? ` · ${escapeHtml(formatDate(item.scheduled_at))}` : ""}</span>${next.id !== item.status ? `<button class="card-move" type="button" data-move-id="${escapeHtml(item.id)}" aria-label="Avancer la carte" title="Avancer">${icon("play", "card-move-icon")}<span class="sr-only">Avancer</span></button>` : ""}</div>
     </article>`;
   }
 
@@ -410,13 +595,95 @@
     $("#detailSource").textContent = item.raw_text;
     $("#detailInstructions").value = item.instructions || "";
     $("#detailStatus").innerHTML = columns.map((column) => `<option value="${column.id}"${column.id === item.status ? " selected" : ""}>${column.label}</option>`).join("");
+    $("#detailType").value = item.item_type || "task";
+    $("#detailProject").value = item.project || "Banana Navy";
+    $("#detailAssignee").value = item.assignee || "Moi";
+    $("#detailPriority").value = item.priority || "normal";
+    $("#detailDue").value = toDateTimeInput(item.due_at);
+    $("#detailScheduled").value = toDateTimeInput(item.scheduled_at);
+    $("#detailDuration").value = item.duration_minutes || "";
+    $("#detailCalendarRequested").checked = Boolean(item.calendar_requested);
+  }
+
+  function renderAgenda() {
+    const list = $("#agendaList");
+    const items = state.items
+      .filter((item) => item.scheduled_at && item.status !== "done")
+      .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+    if (!items.length) {
+      list.innerHTML = '<div class="empty-state"><strong>Aucun créneau planifié.</strong><span>Ouvre une carte, choisis une date et demande sa création dans l’agenda Mac.</span></div>';
+      return;
+    }
+    list.innerHTML = items.map((item) => {
+      const calendarLabel = item.calendar_status === "created" ? "Créé sur le Mac" : (item.calendar_status === "error" ? "À réessayer sur le Mac" : "En attente du Mac");
+      return `<article class="agenda-row" data-open-id="${escapeHtml(item.id)}">
+        <div class="agenda-date"><span>${escapeHtml(new Intl.DateTimeFormat("fr-BE", { weekday: "short" }).format(new Date(item.scheduled_at)))}</span><strong>${escapeHtml(new Intl.DateTimeFormat("fr-BE", { day: "2-digit", month: "short" }).format(new Date(item.scheduled_at)))}</strong></div>
+        <div class="agenda-main"><p class="agenda-title">${escapeHtml(titleFor(item))}</p><p class="agenda-meta">${escapeHtml(new Intl.DateTimeFormat("fr-BE", { hour: "2-digit", minute: "2-digit" }).format(new Date(item.scheduled_at)))} · ${escapeHtml(item.assignee)} · ${escapeHtml(item.project)}</p></div>
+        <div class="agenda-status" title="${escapeHtml(calendarLabel)}">${icon(item.calendar_status === "created" ? "validated" : item.calendar_status === "error" ? "close" : "calendar", "status-icon")}<span class="sr-only">${escapeHtml(calendarLabel)}</span></div>
+      </article>`;
+    }).join("");
+  }
+
+  function renderTracking() {
+    const stats = $("#trackingStats");
+    const execution = state.items.filter((item) => ["approved", "active"].includes(item.status));
+    const delegated = execution.filter((item) => String(item.assignee || "Moi").trim().toLowerCase() !== "moi");
+    const done = state.items.filter((item) => item.status === "done");
+    const projects = new Map();
+    state.items.forEach((item) => {
+      const name = item.project || "Sans projet";
+      const group = projects.get(name) || { name, total: 0, open: 0, delegated: 0 };
+      group.total += 1;
+      if (item.status !== "done") group.open += 1;
+      if (String(item.assignee || "Moi").trim().toLowerCase() !== "moi" && item.status !== "done") group.delegated += 1;
+      projects.set(name, group);
+    });
+    stats.innerHTML = [
+      ["validated", execution.length, "À exécuter"],
+      ["agent", delegated.length, "Déléguées"],
+      ["calendar", state.items.filter((item) => item.scheduled_at && item.status !== "done").length, "Planifiées"],
+      ["archive", done.length, "Terminées"]
+    ].map(([iconId, count, label]) => `<div class="tracking-stat">${icon(iconId, "tracking-stat-icon")}<strong>${count}</strong><span>${label}</span></div>`).join("");
+
+    $("#executionCount").textContent = `${execution.length} carte${execution.length === 1 ? "" : "s"}`;
+    $("#executionList").innerHTML = execution.length ? execution.map((item) => `<article class="tracking-row" data-open-id="${escapeHtml(item.id)}">
+      ${statusIcon(item.status, "tracking-row-icon")}
+      <div><p class="tracking-row-title">${escapeHtml(titleFor(item))}</p><p class="tracking-row-meta">${escapeHtml(typeLabels[item.item_type] || "Tâche")} · ${escapeHtml(item.assignee)}${item.scheduled_at ? ` · ${escapeHtml(formatDate(item.scheduled_at))}` : ""}</p></div>
+      ${icon(item.assignee && item.assignee.toLowerCase() !== "moi" ? "agent" : "play", "tracking-row-action")}
+    </article>`).join("") : '<div class="empty-state"><strong>Rien à exécuter.</strong><span>Valide une carte ou ajoute une nouvelle capture.</span></div>';
+
+    const projectEntries = [...projects.values()].sort((a, b) => b.open - a.open || a.name.localeCompare(b.name));
+    $("#projectsCount").textContent = `${projectEntries.length} projet${projectEntries.length === 1 ? "" : "s"}`;
+    $("#projectList").innerHTML = projectEntries.length ? projectEntries.map((project) => `<article class="project-row">
+      ${icon("folder", "project-row-icon")}
+      <div><p class="project-row-title">${escapeHtml(project.name)}</p><p class="project-row-meta">${project.open} ouverte${project.open === 1 ? "" : "s"} · ${project.total} au total${project.delegated ? ` · ${project.delegated} déléguée${project.delegated === 1 ? "" : "s"}` : ""}</p></div>
+    </article>`).join("") : '<div class="empty-state"><strong>Aucun projet encore.</strong><span>Le champ Projet relie les captures entre elles.</span></div>';
   }
 
   function renderAll() {
     setConnection();
+    renderFocus();
     renderRecent();
     renderBoard();
+    renderAgenda();
+    renderTracking();
     renderDetail();
+  }
+
+  function renderFocus() {
+    const openItems = state.items.filter((item) => item.status !== "done");
+    const toProcess = openItems.filter((item) => ["inbox", "proposed", "approved"].includes(item.status));
+    const scheduled = openItems
+      .filter((item) => item.scheduled_at)
+      .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+    const delegated = openItems.filter((item) => String(item.assignee || "Moi").trim().toLowerCase() !== "moi");
+    const next = scheduled[0];
+
+    $("#focusCount").textContent = String(toProcess.length);
+    $("#scheduledCount").textContent = String(scheduled.length);
+    $("#delegatedCount").textContent = String(delegated.length);
+    $("#focusNext").textContent = next ? titleFor(next) : "Rien planifié";
+    $("#focusNext").title = next ? `${titleFor(next)} · ${formatDate(next.scheduled_at)}` : "Rien planifié";
   }
 
   function setupViews() {
@@ -427,7 +694,7 @@
           button.classList.toggle("active", button.dataset.view === viewId);
         }
       });
-      if (viewId === "kanbanView") pullRemote({ quiet: true });
+      if (["kanbanView", "agendaView", "trackingView"].includes(viewId)) pullRemote({ quiet: true });
     };
     document.querySelectorAll("[data-view]").forEach((tab) => tab.addEventListener("click", () => switchView(tab.dataset.view)));
   }
@@ -542,7 +809,15 @@
       if (!state.selectedId) return;
       updateItem(state.selectedId, {
         status: $("#detailStatus").value,
-        instructions: $("#detailInstructions").value.trim()
+        instructions: $("#detailInstructions").value.trim(),
+        item_type: $("#detailType").value,
+        project: $("#detailProject").value.trim() || "Banana Navy",
+        assignee: $("#detailAssignee").value.trim() || "Moi",
+        priority: $("#detailPriority").value,
+        due_at: fromDateTimeInput($("#detailDue").value),
+        scheduled_at: fromDateTimeInput($("#detailScheduled").value),
+        duration_minutes: cleanDuration($("#detailDuration").value),
+        calendar_requested: $("#detailCalendarRequested").checked
       }, "Détail enregistré.");
     });
     document.querySelectorAll("[data-demo-action]").forEach((button) => button.addEventListener("click", () => {

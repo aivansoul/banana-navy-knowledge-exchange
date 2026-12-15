@@ -36,10 +36,29 @@
       <section class="dashboard-head" aria-labelledby="dashboardTitle">
         <p class="dashboard-date" id="dateLabel">Lun. 15 déc.</p>
         <h1 id="dashboardTitle"><span id="timeLabel">12:31</span></h1>
-        <div class="dayline" aria-label="Progression de la journée">
-          <span class="dayline-track"><span class="dayline-fill"></span><span class="dayline-hatch"></span></span>
-          <span class="dayline-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="now-pill" id="timelineNow">MAINTENANT</span>
+        <div class="focus-strip" aria-label="Résumé du jour">
+          <div class="focus-metric">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#inbox"></use></svg>
+            <strong id="focusCount">0</strong>
+            <span>À traiter</span>
+          </div>
+          <div class="focus-metric">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#calendar"></use></svg>
+            <strong id="scheduledCount">0</strong>
+            <span>Planifiées</span>
+          </div>
+          <div class="focus-metric">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#agent"></use></svg>
+            <strong id="delegatedCount">0</strong>
+            <span>Déléguées</span>
+          </div>
+          <div class="focus-next">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#arrow"></use></svg>
+            <div>
+              <span>Prochain focus</span>
+              <strong id="focusNext">Rien planifié</strong>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -56,7 +75,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#automation"></use></svg>
           <span>Automations</span>
         </button>
-        <button class="action-tile" type="button" data-demo-action="projects">
+        <button class="action-tile view-tab" type="button" data-view="trackingView">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#folder"></use></svg>
           <span>Projets</span>
         </button>
@@ -98,6 +117,35 @@
             <div class="advanced-grid">
               <label class="field-label" for="projectInput">Projet ou contexte
                 <input id="projectInput" type="text" maxlength="120" placeholder="Banana Navy">
+              </label>
+              <label class="field-label" for="itemTypeInput">Destination
+                <select id="itemTypeInput">
+                  <option value="task">Tâche à traiter</option>
+                  <option value="project">Projet à développer</option>
+                  <option value="idea">Idée à explorer</option>
+                  <option value="event">Événement</option>
+                  <option value="decision">Décision</option>
+                </select>
+              </label>
+              <label class="field-label" for="assigneeInput">Responsable
+                <input id="assigneeInput" type="text" maxlength="120" value="Moi" placeholder="Moi ou le nom d’un pote">
+              </label>
+              <label class="field-label" for="priorityInput">Priorité
+                <select id="priorityInput">
+                  <option value="normal">Normale</option>
+                  <option value="high">Haute</option>
+                  <option value="low">Basse</option>
+                </select>
+              </label>
+              <label class="field-label" for="scheduledInput">Créneau agenda
+                <input id="scheduledInput" type="datetime-local">
+              </label>
+              <label class="field-label" for="durationInput">Durée en minutes
+                <input id="durationInput" type="number" min="5" max="1440" step="5" placeholder="30">
+              </label>
+              <label class="check-field" for="calendarRequestedInput">
+                <input id="calendarRequestedInput" type="checkbox">
+                <span>Créer l’événement dans mon agenda Mac</span>
               </label>
               <label class="field-label" for="instructionInput">Consigne
                 <input id="instructionInput" type="text" maxlength="500" placeholder="Ex. à traiter comme un projet B2B">
@@ -146,11 +194,80 @@
           <label class="field-label" for="detailStatus">État
             <select id="detailStatus"></select>
           </label>
+          <label class="field-label" for="detailType">Destination
+            <select id="detailType">
+              <option value="task">Tâche à traiter</option>
+              <option value="project">Projet à développer</option>
+              <option value="idea">Idée à explorer</option>
+              <option value="event">Événement</option>
+              <option value="decision">Décision</option>
+            </select>
+          </label>
+          <label class="field-label" for="detailProject">Projet ou contexte
+            <input id="detailProject" type="text" maxlength="120">
+          </label>
+          <label class="field-label" for="detailAssignee">Responsable
+            <input id="detailAssignee" type="text" maxlength="120" placeholder="Moi ou le nom d’un pote">
+          </label>
+          <label class="field-label" for="detailPriority">Priorité
+            <select id="detailPriority">
+              <option value="normal">Normale</option>
+              <option value="high">Haute</option>
+              <option value="low">Basse</option>
+            </select>
+          </label>
+          <label class="field-label" for="detailDue">Échéance
+            <input id="detailDue" type="datetime-local">
+          </label>
+          <label class="field-label" for="detailScheduled">Créneau agenda
+            <input id="detailScheduled" type="datetime-local">
+          </label>
+          <label class="field-label" for="detailDuration">Durée en minutes
+            <input id="detailDuration" type="number" min="5" max="1440" step="5" placeholder="30">
+          </label>
+          <label class="check-field" for="detailCalendarRequested">
+            <input id="detailCalendarRequested" type="checkbox">
+            <span>Créer l’événement dans mon agenda Mac</span>
+          </label>
           <label class="field-label" for="detailInstructions">Consignes pour l’agent
             <textarea id="detailInstructions" rows="4" maxlength="2000" placeholder="Ce que l’agent doit prendre en compte…"></textarea>
           </label>
           <button class="primary-button" id="saveDetailButton" type="button">Enregistrer</button>
         </aside>
+      </section>
+
+      <section id="agendaView" class="view-panel" hidden aria-labelledby="agendaTitle">
+        <div class="section-heading view-heading">
+          <div>
+            <p class="section-kicker">Agenda</p>
+            <h2 id="agendaTitle">Les prochains créneaux</h2>
+          </div>
+          <button class="secondary-button" type="button" data-view="trackingView">Voir le suivi</button>
+        </div>
+        <p class="board-intro">Planifie une carte depuis son détail. Le Mac créera l’événement dans le calendrier choisi dès qu’il sera allumé.</p>
+        <div class="agenda-list" id="agendaList" aria-live="polite"></div>
+      </section>
+
+      <section id="trackingView" class="view-panel" hidden aria-labelledby="trackingTitle">
+        <div class="section-heading view-heading">
+          <div>
+            <p class="section-kicker">Suivi &amp; projets</p>
+            <h2 id="trackingTitle">Ce qui avance</h2>
+          </div>
+          <button class="secondary-button" type="button" data-view="kanbanView">Kanban</button>
+        </div>
+        <p class="board-intro">Une idée validée devient une action visible, assignable et planifiable. Le suivi montre ce qui attend ton temps, ce qui est délégué et ce qui est terminé.</p>
+        <div class="tracking-stats" id="trackingStats"></div>
+        <div class="tracking-grid">
+          <section class="tracking-section" aria-labelledby="executionTitle">
+            <div class="section-heading compact-heading"><h3 id="executionTitle">À exécuter</h3><span class="list-count" id="executionCount"></span></div>
+            <div class="tracking-list" id="executionList"></div>
+          </section>
+          <section class="tracking-section" aria-labelledby="projectsTitle">
+            <div class="section-heading compact-heading"><h3 id="projectsTitle">Projets</h3><span class="list-count" id="projectsCount"></span></div>
+            <div class="project-list" id="projectList"></div>
+          </section>
+        </div>
       </section>
     </main>
 
@@ -159,7 +276,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#home"></use></svg>
         <span>Accueil</span>
       </button>
-      <button class="bottom-nav-button" type="button" data-demo-action="calendar" aria-label="Calendrier">
+      <button class="bottom-nav-button view-tab" type="button" data-view="agendaView" aria-label="Calendrier">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#calendar"></use></svg>
         <span>Agenda</span>
       </button>
@@ -170,7 +287,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#kanban"></use></svg>
         <span>Kanban</span>
       </button>
-      <button class="bottom-nav-button" type="button" data-demo-action="analytics" aria-label="Statistiques">
+      <button class="bottom-nav-button view-tab" type="button" data-view="trackingView" aria-label="Statistiques">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#stats"></use></svg>
         <span>Suivi</span>
       </button>

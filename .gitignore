@@ -1,0 +1,21 @@
+# Local Python/runtime artifacts
+__pycache__/
+*.py[cod]
+automation/logs/
+automation/*.log
+
+# Local sync/triage state
+.triage-pending.json
+**/.remote-sync-state.json
+**/.triage-pending.json
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+
+# OS/editor files
+.DS_Store
+.idea/
+.vscode/

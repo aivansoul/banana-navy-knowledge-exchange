@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbfaf9">
+  <meta name="description" content="Banana Navy Knowledge exchange — capturer, trier et suivre les idées.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>Banana Navy — Knowledge exchange</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="Banana Navy Knowledge exchange">banana navy</a>
+      <div class="topbar-actions">
+        <span class="connection-status" id="connectionStatus" aria-live="polite">
+          <span class="connection-dot" id="connectionDot"></span>
+          <span id="connectionLabel">Mode local</span>
+        </span>
+        <button class="icon-button" type="button" data-demo-action="search" aria-label="Rechercher">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#search"></use></svg>
+        </button>
+        <button class="profile-button" type="button" data-demo-action="profile" aria-label="Ouvrir le profil"><span></span></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="dashboard-head" aria-labelledby="dashboardTitle">
+        <p class="dashboard-date" id="dateLabel">Lun. 15 déc.</p>
+        <h1 id="dashboardTitle"><span id="timeLabel">12:31</span></h1>
+        <div class="dayline" aria-label="Progression de la journée">
+          <span class="dayline-track"><span class="dayline-fill"></span><span class="dayline-hatch"></span></span>
+          <span class="dayline-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="now-pill" id="timelineNow">MAINTENANT</span>
+        </div>
+      </section>
+
+      <section class="quick-actions" aria-label="Accès rapide">
+        <button class="action-tile view-tab active" type="button" data-view="captureView">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#mic"></use></svg>
+          <span>Capturer</span>
+        </button>
+        <button class="action-tile view-tab" type="button" data-view="kanbanView">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#kanban"></use></svg>
+          <span>Kanban</span>
+        </button>
+        <button class="action-tile" type="button" data-demo-action="automation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#automation"></use></svg>
+          <span>Automations</span>
+        </button>
+        <button class="action-tile" type="button" data-demo-action="projects">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#folder"></use></svg>
+          <span>Projets</span>
+        </button>
+      </section>
+
+      <section id="captureView" class="view-panel" aria-labelledby="captureTitle">
+        <form id="ideaForm" class="capture-card" novalidate>
+          <div class="capture-card-head">
+            <div>
+              <p class="section-kicker">Nouvelle idée</p>
+              <h2 id="captureTitle">Capture</h2>
+            </div>
+            <span class="queue-pill" id="queuePill">File locale</span>
+          </div>
+
+          <label class="sr-only" for="ideaInput">Idée</label>
+          <div class="capture-input-wrap">
+            <textarea id="ideaInput" rows="3" maxlength="4000" inputmode="text" enterkeyhint="done" autocomplete="off" placeholder="Dicte ou écris une idée…" autofocus></textarea>
+            <div class="capture-input-footer">
+              <div class="capture-tools">
+                <button class="mini-icon-button" type="button" data-demo-action="attachment" aria-label="Ajouter une pièce jointe">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#attachment"></use></svg>
+                </button>
+                <button class="dictate-button" id="dictateButton" type="button" aria-pressed="false">
+                  <svg class="mic-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#mic"></use></svg>
+                  <span id="dictateLabel">Dicter</span>
+                </button>
+                <span class="character-count" id="characterCount">0 / 4000</span>
+              </div>
+              <button class="send-button" type="submit" aria-label="Ajouter l’idée à la file">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#arrow"></use></svg>
+              </button>
+            </div>
+          </div>
+          <p class="dictation-status" id="dictationStatus" aria-live="polite">La dictée du clavier est disponible dans ce champ.</p>
+
+          <details class="advanced-capture">
+            <summary>Contexte et consignes pour l’agent</summary>
+            <div class="advanced-grid">
+              <label class="field-label" for="projectInput">Projet ou contexte
+                <input id="projectInput" type="text" maxlength="120" placeholder="Banana Navy">
+              </label>
+              <label class="field-label" for="instructionInput">Consigne
+                <input id="instructionInput" type="text" maxlength="500" placeholder="Ex. à traiter comme un projet B2B">
+              </label>
+            </div>
+          </details>
+
+          <div class="capture-card-foot">
+            <p class="queue-hint"><span class="status-ring"></span><span id="queueHint">La capture sera conservée sur cet appareil.</span></p>
+            <span class="capture-foot-note">Mac éteint : file d’attente</span>
+          </div>
+        </form>
+
+        <section class="task-section" aria-labelledby="taskTitle">
+          <div class="section-heading">
+            <div class="section-title-group">
+              <h2 id="taskTitle">À traiter</h2>
+              <span class="list-count" id="queueCount">0 idée</span>
+            </div>
+            <button class="section-link" type="button" data-view="kanbanView">Voir tout <span aria-hidden="true">›</span></button>
+          </div>
+          <div class="recent-list" id="recentList" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <section id="kanbanView" class="view-panel" hidden aria-labelledby="kanbanTitle">
+        <div class="section-heading kanban-heading">
+          <div>
+            <p class="section-kicker">Pilotage</p>
+            <h2 id="kanbanTitle">Le fil des idées</h2>
+          </div>
+          <button class="secondary-button" id="refreshButton" type="button">Actualiser</button>
+        </div>
+        <p class="board-intro">Déplace une carte ou ouvre-la pour ajuster son état et ses consignes.</p>
+        <div class="board" id="board"></div>
+
+        <aside class="detail-panel" id="detailPanel" hidden aria-labelledby="detailTitle">
+          <div class="detail-heading">
+            <div>
+              <p class="section-kicker">Carte sélectionnée</p>
+              <h3 id="detailTitle">Détail</h3>
+            </div>
+            <button class="close-button" id="closeDetailButton" type="button" aria-label="Fermer">×</button>
+          </div>
+          <p class="detail-source" id="detailSource"></p>
+          <label class="field-label" for="detailStatus">État
+            <select id="detailStatus"></select>
+          </label>
+          <label class="field-label" for="detailInstructions">Consignes pour l’agent
+            <textarea id="detailInstructions" rows="4" maxlength="2000" placeholder="Ce que l’agent doit prendre en compte…"></textarea>
+          </label>
+          <button class="primary-button" id="saveDetailButton" type="button">Enregistrer</button>
+        </aside>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigation principale">
+      <button class="bottom-nav-button view-tab active" type="button" data-view="captureView" aria-label="Accueil">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#home"></use></svg>
+        <span>Accueil</span>
+      </button>
+      <button class="bottom-nav-button" type="button" data-demo-action="calendar" aria-label="Calendrier">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#calendar"></use></svg>
+        <span>Agenda</span>
+      </button>
+      <button class="bottom-nav-plus view-tab" type="button" data-view="captureView" aria-label="Nouvelle capture">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#create"></use></svg>
+      </button>
+      <button class="bottom-nav-button view-tab" type="button" data-view="kanbanView" aria-label="Kanban">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#kanban"></use></svg>
+        <span>Kanban</span>
+      </button>
+      <button class="bottom-nav-button" type="button" data-demo-action="analytics" aria-label="Statistiques">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="./icons.svg#stats"></use></svg>
+        <span>Suivi</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

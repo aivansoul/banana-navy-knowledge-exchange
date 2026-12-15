@@ -1,0 +1,31 @@
+id: banana_navy_inbox_triage
+namespace: banana_navy
+description: >-
+  Chaque soir, classe les nouvelles captures de l'Inbox Obsidian Banana Navy
+  avec Ollama local et produit un rapport de validation sans modifier la source.
+
+inputs:
+  - id: dry_run
+    type: BOOLEAN
+    defaults: false
+
+tasks:
+  - id: triage_inbox
+    type: io.kestra.plugin.scripts.python.Commands
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    env:
+      OBSIDIAN_VAULT_PATH: /workspace/obsidian-vault
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen3.6:latest
+      TRIAGE_DRY_RUN: "{{ inputs.dry_run }}"
+    commands:
+      - python3 /workspace/kestra/automation/triage_inbox.py
+    timeout: PT10M
+
+triggers:
+  - id: evening_review
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 18 * * *"
+    timezone: Europe/Brussels
+    recoverMissedSchedules: NONE

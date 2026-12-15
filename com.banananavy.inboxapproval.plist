@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.banananavy.inboxapproval</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/python3</string>
+    <string>/Users/svetlana/Documents/kestra/automation/approval_worker.py</string>
+    <string>--server</string>
+    <string>--port</string>
+    <string>8765</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/svetlana/Documents/kestra</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>OBSIDIAN_VAULT_PATH</key>
+    <string>/Users/svetlana/Documents/Obsidian Vault</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/svetlana/Documents/kestra/automation/logs/approval-worker.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/svetlana/Documents/kestra/automation/logs/approval-worker.error.log</string>
+</dict>
+</plist>

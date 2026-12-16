@@ -12,7 +12,13 @@ alter table public.knowledge_exchange_ideas
   add column if not exists calendar_error text not null default '',
   add column if not exists delegated_at timestamptz,
   add column if not exists completed_at timestamptz,
-  add column if not exists destination text not null default '';
+  add column if not exists destination text not null default '',
+  add column if not exists operation text not null default 'propose',
+  add column if not exists resource text not null default '',
+  add column if not exists target text not null default '',
+  add column if not exists action_status text not null default '',
+  add column if not exists action_error text not null default '',
+  add column if not exists processed_at timestamptz;
 
 do $$
 begin

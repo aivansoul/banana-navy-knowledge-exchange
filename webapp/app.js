@@ -94,7 +94,13 @@
       calendar_error: item.calendar_error,
       delegated_at: item.delegated_at,
       completed_at: item.completed_at,
-      destination: item.destination
+      destination: item.destination,
+      operation: item.operation,
+      resource: item.resource,
+      target: item.target,
+      action_status: item.action_status,
+      action_error: item.action_error,
+      processed_at: item.processed_at
     };
   }
 
@@ -194,6 +200,12 @@
       delegated_at: item.delegated_at || stored.delegated_at || null,
       completed_at: item.completed_at || stored.completed_at || null,
       destination: String(item.destination || stored.destination || ""),
+      operation: String(item.operation || stored.operation || "propose"),
+      resource: String(item.resource || stored.resource || ""),
+      target: String(item.target || stored.target || ""),
+      action_status: String(item.action_status || stored.action_status || ""),
+      action_error: String(item.action_error || stored.action_error || ""),
+      processed_at: item.processed_at || stored.processed_at || null,
       status: toColumn(item.status || item.column),
       sync_state: String(item.sync_state || (hasRemote() ? "remote" : "local")),
       created_at: item.created_at || nowIso(),
@@ -299,7 +311,7 @@
     }
     if (state.remoteSupportsTaskFields !== null) return;
     try {
-      await remoteRequest("/ideas?select=item_type&limit=1");
+      await remoteRequest("/ideas?select=item_type,operation,resource,target,action_status,action_error,processed_at&limit=1");
       state.remoteSupportsTaskFields = true;
     } catch (error) {
       state.remoteSupportsTaskFields = false;
@@ -353,7 +365,13 @@
       calendar_requested: item.calendar_requested,
       calendar_name: item.calendar_name,
       calendar_status: item.calendar_requested && item.scheduled_at ? "pending" : item.calendar_status,
-      destination: item.destination
+      destination: item.destination,
+      operation: item.operation,
+      resource: item.resource,
+      target: item.target,
+      action_status: item.action_status,
+      action_error: item.action_error,
+      processed_at: item.processed_at
     });
     const response = await remoteRequest("/ideas", {
       method: "POST",
@@ -389,7 +407,13 @@
       calendar_error: item.calendar_error,
       destination: item.destination,
       delegated_at: item.delegated_at,
-      completed_at: item.completed_at
+      completed_at: item.completed_at,
+      operation: item.operation,
+      resource: item.resource,
+      target: item.target,
+      action_status: item.action_status,
+      action_error: item.action_error,
+      processed_at: item.processed_at
     });
     await remoteRequest(`/ideas/${encodeURIComponent(remoteId)}`, {
       method: "PATCH",
@@ -430,6 +454,13 @@
       showToast("Écris ou dicte une idée avant de l’ajouter.");
       return;
     }
+    const calendarRequested = $("#calendarRequestedInput").checked;
+    const scheduledAt = fromDateTimeInput($("#scheduledInput").value);
+    if (calendarRequested && !scheduledAt) {
+      $("#scheduledInput").focus();
+      showToast("Pour créer un événement, choisis d’abord une date et une heure.");
+      return;
+    }
     const item = normalizeItem({
       id: makeId(),
       raw_text: rawText,
@@ -438,11 +469,14 @@
       item_type: $("#itemTypeInput").value,
       assignee: $("#assigneeInput").value.trim() || "Moi",
       priority: $("#priorityInput").value,
-      scheduled_at: fromDateTimeInput($("#scheduledInput").value),
+      scheduled_at: scheduledAt,
       duration_minutes: cleanDuration($("#durationInput").value),
-      calendar_requested: $("#calendarRequestedInput").checked,
+      calendar_requested: calendarRequested,
       calendar_name: "Banana Navy",
-      calendar_status: $("#calendarRequestedInput").checked && $("#scheduledInput").value ? "pending" : "not_requested",
+      calendar_status: calendarRequested ? "pending" : "not_requested",
+      operation: $("#operationInput").value,
+      resource: $("#resourceInput").value,
+      target: $("#targetInput").value.trim(),
       status: "inbox",
       sync_state: hasRemote() && navigator.onLine ? "sending" : (hasRemote() ? "queued_offline" : "local"),
       created_at: nowIso(),
@@ -454,6 +488,8 @@
     event.target.reset();
     $("#assigneeInput").value = "Moi";
     $("#projectInput").value = "";
+    $("#operationInput").value = "create";
+    $("#resourceInput").value = "project";
     $("#characterCount").textContent = "0 / 4000";
     showToast(hasRemote() ? "Idée enregistrée dans la file." : "Idée gardée dans la file locale.");
 
@@ -479,6 +515,10 @@
     const nextAssignee = String(changes.assignee ?? current.assignee ?? "Moi").trim() || "Moi";
     const nextScheduled = Object.prototype.hasOwnProperty.call(changes, "scheduled_at") ? changes.scheduled_at : current.scheduled_at;
     const nextCalendarRequested = Object.prototype.hasOwnProperty.call(changes, "calendar_requested") ? Boolean(changes.calendar_requested) : current.calendar_requested;
+    if (nextCalendarRequested && !nextScheduled) {
+      showToast("Pour créer un événement, choisis d’abord une date et une heure.");
+      return;
+    }
     const wantsCalendar = nextCalendarRequested && Boolean(nextScheduled);
     const nextCalendarStatus = changes.calendar_status
       || (wantsCalendar && !current.calendar_event_id ? "pending" : (!wantsCalendar ? "not_requested" : current.calendar_status));
@@ -603,6 +643,15 @@
     $("#detailScheduled").value = toDateTimeInput(item.scheduled_at);
     $("#detailDuration").value = item.duration_minutes || "";
     $("#detailCalendarRequested").checked = Boolean(item.calendar_requested);
+    $("#detailOperation").value = item.operation || "propose";
+    $("#detailResource").value = item.resource || "";
+    $("#detailTarget").value = item.target || "";
+    const actionError = $("#detailActionError");
+    actionError.textContent = item.action_error || "";
+    actionError.hidden = !item.action_error;
+    const calendarError = $("#detailCalendarError");
+    calendarError.textContent = item.calendar_error || "";
+    calendarError.hidden = !item.calendar_error;
   }
 
   function renderAgenda() {
@@ -630,8 +679,10 @@
     const delegated = execution.filter((item) => String(item.assignee || "Moi").trim().toLowerCase() !== "moi");
     const done = state.items.filter((item) => item.status === "done");
     const projects = new Map();
-    state.items.forEach((item) => {
-      const name = item.project || "Sans projet";
+    const projectItems = state.items.filter((item) => item.item_type === "project" || item.resource === "project");
+    const itemsForProjectGrouping = projectItems.length ? projectItems : state.items;
+    itemsForProjectGrouping.forEach((item) => {
+      const name = projectItems.length ? titleFor(item) : (item.project || "Sans projet");
       const group = projects.get(name) || { name, total: 0, open: 0, delegated: 0 };
       group.total += 1;
       if (item.status !== "done") group.open += 1;
@@ -817,7 +868,10 @@
         due_at: fromDateTimeInput($("#detailDue").value),
         scheduled_at: fromDateTimeInput($("#detailScheduled").value),
         duration_minutes: cleanDuration($("#detailDuration").value),
-        calendar_requested: $("#detailCalendarRequested").checked
+        calendar_requested: $("#detailCalendarRequested").checked,
+        operation: $("#detailOperation").value,
+        resource: $("#detailResource").value,
+        target: $("#detailTarget").value.trim()
       }, "Détail enregistré.");
     });
     document.querySelectorAll("[data-demo-action]").forEach((button) => button.addEventListener("click", () => {

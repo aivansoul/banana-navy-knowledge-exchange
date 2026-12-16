@@ -108,6 +108,28 @@
                   <option value="decision">Décision</option>
                 </select>
               </label>
+              <label class="field-label" for="operationInput">Action Obsidian
+                <select id="operationInput">
+                  <option value="create">Créer une note</option>
+                  <option value="propose">Laisser l’agent proposer</option>
+                  <option value="update">Mettre à jour une note</option>
+                  <option value="append">Ajouter à une note</option>
+                  <option value="archive">Archiver la note</option>
+                </select>
+              </label>
+              <label class="field-label" for="resourceInput">Type de ressource
+                <select id="resourceInput">
+                  <option value="project">Projet</option>
+                  <option value="info">Information</option>
+                  <option value="note">Note</option>
+                  <option value="task">Tâche</option>
+                  <option value="event">Événement</option>
+                  <option value="decision">Décision</option>
+                </select>
+              </label>
+              <label class="field-label" for="targetInput">Note cible (optionnel)
+                <input id="targetInput" type="text" maxlength="240" placeholder="Ex. 03 - Projects/Mon projet.md">
+              </label>
               <label class="field-label" for="assigneeInput">Responsable
                 <input id="assigneeInput" type="text" maxlength="120" value="Moi" placeholder="Moi ou le nom d’un pote">
               </label>
@@ -184,6 +206,29 @@
               <option value="decision">Décision</option>
             </select>
           </label>
+          <label class="field-label" for="detailOperation">Action Obsidian
+            <select id="detailOperation">
+              <option value="create">Créer une note</option>
+              <option value="propose">Laisser l’agent proposer</option>
+              <option value="update">Mettre à jour une note</option>
+              <option value="append">Ajouter à une note</option>
+              <option value="archive">Archiver la note</option>
+            </select>
+          </label>
+          <label class="field-label" for="detailResource">Type de ressource
+            <select id="detailResource">
+              <option value="">Déduire du contenu</option>
+              <option value="project">Projet</option>
+              <option value="info">Information</option>
+              <option value="note">Note</option>
+              <option value="task">Tâche</option>
+              <option value="event">Événement</option>
+              <option value="decision">Décision</option>
+            </select>
+          </label>
+          <label class="field-label" for="detailTarget">Note cible (optionnel)
+            <input id="detailTarget" type="text" maxlength="240" placeholder="Ex. 03 - Projects/Mon projet.md">
+          </label>
           <label class="field-label" for="detailProject">Projet ou contexte
             <input id="detailProject" type="text" maxlength="120">
           </label>
@@ -210,6 +255,8 @@
             <input id="detailCalendarRequested" type="checkbox">
             <span>Créer l’événement dans mon agenda Mac</span>
           </label>
+          <p class="detail-error" id="detailActionError" hidden></p>
+          <p class="detail-error" id="detailCalendarError" hidden></p>
           <label class="field-label" for="detailInstructions">Consignes pour l’agent
             <textarea id="detailInstructions" rows="4" maxlength="2000" placeholder="Ce que l’agent doit prendre en compte…"></textarea>
           </label>

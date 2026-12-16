@@ -15,6 +15,7 @@ flowchart LR
   Inbox --> Triage[Ollama local + triage]
   Triage --> Approval[Panneau d'approbation]
   Approval --> Notes[Notes structurées dans Obsidian]
+  Approval --> Calendar[Calendar.app sur le Mac]
   Worker -->|statut| Queue
 ```
 
@@ -29,7 +30,16 @@ perdu : l'idée reste dans la file distante.
 - `automation/remote_sync_worker.py` récupère les captures `queued`, les ajoute
   dans `07 - Inbox/Inbox.md`, les marque avec un identifiant distant idempotent,
   puis lance le triage local quand aucune proposition n'attend déjà une
-  validation.
+  validation. Il surveille aussi les lignes `approved` et `active` pour ne pas
+  perdre une approbation faite depuis le téléphone.
+- `automation/obsidian_actions.py` applique les demandes approuvées : création
+  de note structurée, ajout ou mise à jour historisée d'une note cible, et
+  archivage réversible dans `99 - Archive` pour les demandes de suppression.
+  Aucune suppression définitive n'est exécutée par défaut.
+- Une demande agenda doit contenir une date et une heure. Le worker appelle
+  `Calendar.app` uniquement dans ce cas, conserve l'identifiant de l'événement
+  et écrit une erreur explicite dans la carte si le créneau manque ou si macOS
+  refuse l'autorisation.
 - `com.banananavy.remotesync.plist.example` fournit le service LaunchAgent à
   activer pour interroger la file Supabase depuis le Mac.
 
@@ -44,13 +54,18 @@ La web app et le worker partagent une API volontairement petite :
 | Méthode | Route | Usage |
 | --- | --- | --- |
 | `GET` | `/ideas?status=queued&workspace_id=banana-navy` | récupérer les captures en attente |
+| `GET` | `/ideas?status=approved&workspace_id=banana-navy` | récupérer les demandes à appliquer dans Obsidian |
+| `GET` | `/ideas?status=active&workspace_id=banana-navy` | reprendre les calendriers en attente ou en erreur |
 | `POST` | `/ideas` | créer une capture depuis le téléphone |
 | `PATCH` | `/ideas/:id` | confirmer la réception par le Mac et modifier le kanban |
 
 Une idée contient au minimum `id`, `raw_text`, `status`, `workspace_id`,
 `created_at` et `updated_at`. Les états côté serveur peuvent être
 `queued`, `received_by_mac`, `waiting_approval`, `approved`, `active`,
-`done` ou `rejected`.
+`done` ou `rejected`. Les détails de l'action et du calendrier sont également
+conservés dans les colonnes optionnelles de la migration, ou dans un marqueur
+technique dans `instructions` lorsque la migration distante n'est pas encore
+appliquée.
 
 ## Mise en ligne recommandée
 
